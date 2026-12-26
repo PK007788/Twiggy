@@ -89,17 +89,19 @@ CREATE TABLE IF NOT EXISTS cart_items (
 );
 
 CREATE TABLE IF NOT EXISTS confirmations (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  restaurant_id   TEXT NOT NULL REFERENCES restaurants(id),
-  cart_hash       CHAR(64) NOT NULL,
-  cart_snapshot   JSONB NOT NULL,
-  total_amount    INTEGER NOT NULL,
-  estimated_eta   INTEGER NOT NULL,
-  expires_at      TIMESTAMPTZ NOT NULL,
-  consumed_at     TIMESTAMPTZ,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  restaurant_id        TEXT NOT NULL REFERENCES restaurants(id),
+  cart_hash            CHAR(64) NOT NULL,
+  cart_snapshot        JSONB NOT NULL,
+  total_amount         INTEGER NOT NULL,
+  estimated_eta        INTEGER NOT NULL,
+  over_limit_warned_at TIMESTAMPTZ,
+  expires_at           TIMESTAMPTZ NOT NULL,
+  consumed_at          TIMESTAMPTZ,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE confirmations ADD COLUMN IF NOT EXISTS over_limit_warned_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_confirmations_user_active
   ON confirmations(user_id, expires_at)
   WHERE consumed_at IS NULL;

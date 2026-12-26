@@ -81,3 +81,17 @@ export const createTokenSchema = z.object({
   label: z.string().trim().min(1).max(64).default("MCP Client Token"),
   expiresInDays: z.coerce.number().int().positive().max(365).optional(),
 });
+
+export const addToCartSchema = z.object({
+  dish_id: z.string().trim().min(1, "dish_id is required"),
+  quantity: z.coerce.number().int().min(0).max(50).default(1),
+  mode: z.enum(["add", "set"]).default("add"),
+  exclude_allergens: allergensSchema.optional(),
+  max_total: z.coerce.number().int().positive().max(100000).optional(),
+  replace_cart: z.boolean().default(false),
+});
+
+export const placeOrderSchema = z.object({
+  confirmation_id: z.string().trim().min(1, "confirmation_id is required"),
+  acknowledge_over_limit: z.boolean().default(false),
+});

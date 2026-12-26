@@ -40,3 +40,9 @@ export class ConflictError extends ServiceError {
     super(409, "CONFLICT", message, details);
   }
 }
+
+export class UnprocessableError extends ServiceError {
+  constructor(code: string, message: string, details?: unknown) {
+    super(422, code, message, details);
+  }
+}
