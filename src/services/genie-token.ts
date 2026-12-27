@@ -73,22 +73,41 @@ export function attachGenieTokenCookie(
   res.headers.append("Set-Cookie", cookieParts.join("; "));
 }
 
+function isLocalhostHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+/**
+ * Resolves the trusted MCP endpoint URL so Genie never sends user bearer tokens
+ * to an untrusted Host / X-Forwarded-Host header.
+ */
 export function resolveMcpUrl(req: NextRequest): URL {
   if (process.env.MCP_URL) {
-    return new URL(process.env.MCP_URL);
+    const configured = new URL(process.env.MCP_URL);
+    if (
+      configured.protocol !== "https:" &&
+      !isLocalhostHost(configured.hostname)
+    ) {
+      throw new Error("MCP_URL must use https (or localhost in dev).");
+    }
+    return configured;
   }
-  const forwardedHost = req.headers.get("x-forwarded-host");
-  const host = forwardedHost ?? req.headers.get("host");
-  if (host) {
-    const proto =
-      req.headers.get("x-forwarded-proto") ??
-      (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-        ? "http"
-        : "https");
-    return new URL("/mcp", `${proto}://${host}`);
+
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return new URL(
+      "/mcp",
+      `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    );
   }
+
   if (process.env.VERCEL_URL) {
     return new URL("/mcp", `https://${process.env.VERCEL_URL}`);
   }
-  return new URL("/mcp", req.nextUrl.origin);
+
+  const originUrl = new URL(req.nextUrl.origin);
+  if (isLocalhostHost(originUrl.hostname)) {
+    return new URL("/mcp", originUrl.origin);
+  }
+
+  throw new Error("MCP_URL must be configured in production.");
 }

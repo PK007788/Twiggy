@@ -66,26 +66,51 @@ describe("genie confirmation & safety helpers", () => {
     ).toMatch(/Groq rate limit reached/i);
   });
 
-  it("resolves /mcp URL for both localhost and Vercel forwarded headers", () => {
+  it("resolves /mcp URL only from trusted MCP_URL, Vercel env, or localhost", () => {
     const origMcpUrl = process.env.MCP_URL;
+    const origVercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const origVercelUrl = process.env.VERCEL_URL;
     delete process.env.MCP_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    delete process.env.VERCEL_URL;
     try {
-      const localReq = new NextRequest("http://localhost:3000/api/chat", {
-        headers: { host: "localhost:3000" },
-      });
+      const localReq = new NextRequest("http://localhost:3000/api/chat");
       expect(resolveMcpUrl(localReq).toString()).toBe("http://localhost:3000/mcp");
 
-      const vercelReq = new NextRequest("http://internal/api/chat", {
+      process.env.VERCEL_URL = "twiggy-seven-ruddy.vercel.app";
+      const spoofReq = new NextRequest("https://evil.attacker.com/api/chat", {
         headers: {
-          "x-forwarded-host": "twiggy-genie.vercel.app",
+          "x-forwarded-host": "evil.attacker.com",
           "x-forwarded-proto": "https",
         },
       });
-      expect(resolveMcpUrl(vercelReq).toString()).toBe(
-        "https://twiggy-genie.vercel.app/mcp"
+      expect(resolveMcpUrl(spoofReq).toString()).toBe(
+        "https://twiggy-seven-ruddy.vercel.app/mcp"
+      );
+
+      delete process.env.VERCEL_URL;
+      expect(() => resolveMcpUrl(spoofReq)).toThrow(/MCP_URL/);
+
+      process.env.MCP_URL = "https://custom.example.com/mcp";
+      expect(resolveMcpUrl(spoofReq).toString()).toBe(
+        "https://custom.example.com/mcp"
       );
     } finally {
       if (origMcpUrl !== undefined) process.env.MCP_URL = origMcpUrl;
+      else delete process.env.MCP_URL;
+      if (origVercelProd !== undefined)
+        process.env.VERCEL_PROJECT_PRODUCTION_URL = origVercelProd;
+      else delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+      if (origVercelUrl !== undefined) process.env.VERCEL_URL = origVercelUrl;
+      else delete process.env.VERCEL_URL;
     }
+  });
+
+  it("never leaks raw SQL or stack traces in formatted errors", () => {
+    const msg = formatGenieErrorMessage(
+      new Error("SELECT * FROM users WHERE password_hash = $1 failed at line 42")
+    );
+    expect(msg).not.toContain("SELECT");
+    expect(msg).not.toContain("password_hash");
   });
 });

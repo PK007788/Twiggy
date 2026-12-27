@@ -445,4 +445,16 @@ describeWithDb("commerce integration tests on Neon test branch", () => {
       commerceMod.cancelOrder(userA, orderA2.id)
     ).rejects.toMatchObject({ code: "CANNOT_CANCEL" });
   });
+
+  it("enforces per-user chat rate limits in Postgres", async () => {
+    const { enforceChatRateLimit } = await import("@/services/rate-limit");
+    const user = await makeEvalUser({ diet: "veg" });
+    await enforceChatRateLimit(user.id, 3, 60);
+    await enforceChatRateLimit(user.id, 3, 60);
+    await enforceChatRateLimit(user.id, 3, 60);
+    await expect(enforceChatRateLimit(user.id, 3, 60)).rejects.toMatchObject({
+      status: 429,
+      code: "RATE_LIMITED",
+    });
+  });
 });

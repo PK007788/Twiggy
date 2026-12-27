@@ -130,3 +130,9 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity        INTEGER NOT NULL CHECK (quantity > 0),
   unit_price      INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS chat_rate_limits (
+  user_id       UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  window_start  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  request_count INTEGER NOT NULL DEFAULT 1
+);

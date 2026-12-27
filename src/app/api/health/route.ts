@@ -6,9 +6,9 @@ export async function GET() {
     await query("SELECT 1");
     return NextResponse.json({ ok: true, db: "connected" });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "DB error";
+    console.error("Health check DB error:", err);
     return NextResponse.json(
-      { ok: false, db: "disconnected", error: message },
+      { ok: false, db: "disconnected" },
       { status: 503 }
     );
   }

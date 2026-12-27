@@ -46,3 +46,12 @@ export class UnprocessableError extends ServiceError {
     super(422, code, message, details);
   }
 }
+
+export class RateLimitError extends ServiceError {
+  readonly retryAfterSeconds: number;
+
+  constructor(message: string, retryAfterSeconds = 60) {
+    super(429, "RATE_LIMITED", message, { retry_after_seconds: retryAfterSeconds });
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}

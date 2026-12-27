@@ -11,6 +11,7 @@ import {
 } from "ai";
 import crypto from "node:crypto";
 import { query } from "@/db";
+import { ServiceError } from "@/lib/errors";
 import { createGenieMcpSession } from "@/mcp/genie-tools";
 import type { UserProfile } from "@/services/auth";
 import { viewCart, type CartView } from "@/services/commerce";
@@ -177,10 +178,15 @@ export function formatGenieErrorMessage(err: unknown): string {
   }
 
   if (/GROQ_API_KEY|api key|401/i.test(rawMessage)) {
-    return "Groq API key is missing or invalid. Check GROQ_API_KEY in .env.local.";
+    return "LLM provider authentication failed. Check server configuration.";
   }
 
-  return `Genie could not complete that request: ${rawMessage}`;
+  if (err instanceof ServiceError) {
+    return err.message;
+  }
+
+  console.error("Genie unexpected error:", err);
+  return "Genie could not complete that request due to a temporary server error. Please try again.";
 }
 
 export async function createGenieChatStream(opts: {

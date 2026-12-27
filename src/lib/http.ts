@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { signSessionToken, verifySessionToken } from "@/lib/crypto";
-import { BadRequestError, ServiceError, UnauthorizedError } from "@/lib/errors";
+import {
+  BadRequestError,
+  RateLimitError,
+  ServiceError,
+  UnauthorizedError,
+} from "@/lib/errors";
 import {
   getUserById,
   resolveUserFromBearerToken,
@@ -73,6 +78,22 @@ export async function parseJsonBody<T>(
 }
 
 export function jsonError(err: unknown): NextResponse {
+  if (err instanceof RateLimitError) {
+    return NextResponse.json(
+      {
+        error: {
+          code: err.code,
+          message: err.message,
+          details: err.details,
+        },
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(err.retryAfterSeconds) },
+      }
+    );
+  }
+
   if (err instanceof ServiceError) {
     return NextResponse.json(
       {

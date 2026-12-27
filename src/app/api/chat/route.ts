@@ -8,12 +8,14 @@ import {
   resolveGenieAuth,
   resolveMcpUrl,
 } from "@/services/genie-token";
+import { enforceChatRateLimit } from "@/services/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
     const auth = await resolveGenieAuth(req);
+    await enforceChatRateLimit(auth.user.id);
     let body: { messages?: UIMessage[]; confirmPreviewId?: string };
     try {
       body = (await req.json()) as {
