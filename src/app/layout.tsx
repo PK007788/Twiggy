@@ -24,6 +24,9 @@ export default function RootLayout({
               <span>Twiggy Genie</span>
             </Link>
             <nav className="flex items-center gap-4 text-sm font-medium text-zinc-600">
+              <Link href="/chat" className="text-orange-600 hover:text-orange-700">
+                Genie Chat
+              </Link>
               <Link href="/profile" className="hover:text-zinc-900">
                 Profile &amp; Tokens
               </Link>
