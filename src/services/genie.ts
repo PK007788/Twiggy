@@ -159,7 +159,7 @@ export function buildGenieSystemPrompt(
     "3. For 'make it two' with an item in cart, call add_to_cart(dish_id, quantity=2, mode='set') then preview_order.",
     "4. For 'swap for something less spicy', call get_menu(restaurant_id, safe_only=true), pick a safe dish with strictly lower spice_level, call add_to_cart(old_dish_id, quantity=0, mode='set'), call add_to_cart(new_dish_id, quantity=1), then preview_order.",
     "5. NEVER invent or name any dish, restaurant, or price unless it appeared in a tool result from this conversation. If the user asks for an allergen/diet-blocked item (e.g. prawn curry with shellfish allergy), ALWAYS call search_restaurants first to check safe alternatives in their city; refuse the unsafe item and suggest only real safe options from tool output (or say none match).",
-    "6. In search_restaurants, only put actual dish/cuisine/restaurant names in query (never adjectives like 'spicy' or 'fast'); use min_spice=3 for 'spicy', max_price, max_eta_minutes, and veg.",
+    "6. In search_restaurants: valid cuisines are South Indian, North Indian, Biryani, Chinese, Street Food, Healthy, Seafood, Desserts. Never put meal times ('lunch', 'dinner') or adjectives ('light', 'spicy') in query, and never invent a max_price unless the user stated a rupee cap.",
     "7. Keep replies short (2-5 sentences) with items, total, and ETA.",
   ].join("\n");
 }
@@ -338,9 +338,33 @@ export async function createGenieChatStream(opts: {
         const uiStream = result.toUIMessageStream({
           sendReasoning: false,
           onError: formatGenieErrorMessage,
+          messageMetadata: ({ part }) => {
+            if (part.type === "finish") {
+              return { usage: part.totalUsage, model: modelName };
+            }
+            return undefined;
+          },
         });
+        let emittedText = false;
+        let emittedError = false;
         for await (const chunk of uiStream) {
+          if (chunk.type === "text-delta" && chunk.delta) {
+            emittedText = true;
+          } else if (chunk.type === "error") {
+            emittedError = true;
+          }
           writer.write(chunk);
+        }
+        if (!emittedText && !emittedError) {
+          const fallbackId = crypto.randomUUID();
+          writer.write({ type: "text-start", id: fallbackId });
+          writer.write({
+            type: "text-delta",
+            id: fallbackId,
+            delta:
+              "I couldn't find an exact match for those filters. Would you like to relax the filters or pick another cuisine?",
+          });
+          writer.write({ type: "text-end", id: fallbackId });
         }
       } catch (err) {
         writer.write({

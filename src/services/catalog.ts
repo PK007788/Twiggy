@@ -101,6 +101,58 @@ async function getActiveCartExtraAllergens(userId: string): Promise<string[]> {
   return res.rows[0]?.extra_allergens ?? [];
 }
 
+const SEARCH_NOISE_WORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "some",
+  "something",
+  "anything",
+  "good",
+  "nice",
+  "light",
+  "heavy",
+  "meal",
+  "food",
+  "dish",
+  "dishes",
+  "lunch",
+  "dinner",
+  "breakfast",
+  "brunch",
+  "veg",
+  "vegetarian",
+  "jain",
+  "nonveg",
+  "eggetarian",
+  "spicy",
+  "mild",
+  "fast",
+  "quick",
+  "cheap",
+  "gluten",
+  "dairy",
+  "peanut",
+  "peanuts",
+  "soy",
+  "shellfish",
+  "free",
+  "with",
+  "without",
+  "no",
+]);
+
+/** Strips meal-time/diet filler tokens so queries like 'light lunch' or 'dinner' don't return zero matches. */
+export function normalizeSearchQuery(rawQuery?: string): string {
+  if (!rawQuery) return "";
+  const tokens = rawQuery
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t && !SEARCH_NOISE_WORDS.has(t));
+  return tokens.join(" ");
+}
+
 export async function searchRestaurants(
   user: UserProfile,
   filters: SearchRestaurantsFilters = {}
@@ -116,7 +168,7 @@ export async function searchRestaurants(
   }
   if (filters.cuisine) {
     restParams.push(filters.cuisine.trim());
-    restWhere.push(`LOWER(cuisine) = LOWER($${restParams.length})`);
+    restWhere.push(`LOWER(cuisine) LIKE '%' || LOWER($${restParams.length}) || '%'`);
   }
   if (filters.min_rating !== undefined) {
     restParams.push(filters.min_rating);
@@ -135,7 +187,7 @@ export async function searchRestaurants(
 
   if (restRes.rows.length === 0) return [];
 
-  const qNorm = filters.query?.trim().toLowerCase() ?? "";
+  const qNorm = normalizeSearchQuery(filters.query);
   const restaurantIds = restRes.rows.map((r) => r.id);
 
   const dishRes = await query<DishRow>(

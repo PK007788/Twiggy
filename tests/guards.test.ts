@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeSearchQuery } from "@/services/catalog";
 import {
   computeCartHash,
   computeDistanceKm,
@@ -99,5 +100,14 @@ describe("order status simulator", () => {
     expect(computeSimulatedOrderStatus("PLACED", placedAt(200), now)).toBe("OUT_FOR_DELIVERY");
     expect(computeSimulatedOrderStatus("PLACED", placedAt(400), now)).toBe("DELIVERED");
     expect(computeSimulatedOrderStatus("CANCELLED", placedAt(400), now)).toBe("CANCELLED");
+  });
+});
+
+describe("search query normalization", () => {
+  it("strips meal-time and diet filler words while preserving dish names", () => {
+    expect(normalizeSearchQuery("light lunch")).toBe("");
+    expect(normalizeSearchQuery("dinner")).toBe("");
+    expect(normalizeSearchQuery("spicy paneer biryani")).toBe("paneer biryani");
+    expect(normalizeSearchQuery("prawn curry")).toBe("prawn curry");
   });
 });
